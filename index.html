@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Réactif kiné</title>
 <meta name="claude:search" content="Minuteur d'entraînement de la réactivité pour séances de rééducation. Pendant le temps de travail, l'écran annonce au hasard une couleur, une direction ou une action, à l'écran et à voix haute ; temps de repos et nombre de séries réglables. Style application de chronomètre sportif plein écran, couleurs vives.">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,7 +18,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--ink:light-dark(#121316,#f3f3f1);--mut:light-dark(#62656c,#a3a6ad);--line:light-dark(#e3e4e7,#2a2c31);--card:light-dark(#f4f5f7,#1b1d21);--acc:#ff4d2e;--run:#121316}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;touch-action:manipulation}
+button,label,input,.step{touch-action:manipulation;-webkit-user-select:none;user-select:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input,textarea{font:inherit;color:inherit}
 #setup{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 120px)}
@@ -281,6 +282,8 @@ $('pause').addEventListener('click',()=>{
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&timer)wake(true)});
 
+let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<350&&e.target.closest('button,.sw,.step')){e.preventDefault();e.target.closest('button')?.click()}lt=n},{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
 drawNums();drawCats();drawOpts();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
