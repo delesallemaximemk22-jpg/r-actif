@@ -120,7 +120,7 @@ const COLORS={rouge:'#e8262b',bleu:'#1f5bff',jaune:'#ffd400',vert:'#12b04a',oran
 const LIGHT=new Set(['jaune','blanc','turquoise','rose','orange']);
 const ARROWS={gauche:'←',droite:'→',avant:'↑',devant:'↑',haut:'↑',arrière:'↓',arriere:'↓',derrière:'↓',bas:'↓','avant gauche':'↖','avant droite':'↗','arrière gauche':'↙','arrière droite':'↘'};
 const DEF={
-  work:30,rest:30,sets:5,min:1.5,max:3,ready:5,
+  work:30,rest:30,sets:5,rounds:1,rrest:60,min:1.5,max:3,ready:5,
   cats:{
     col:{on:true,name:'Couleurs',items:['Rouge','Bleu','Jaune','Vert']},
     dir:{on:true,name:'Directions',items:['Gauche','Droite','Avant','Arrière']},
@@ -140,6 +140,8 @@ const NUMS=[
   {k:'work',l:'Temps de travail',u:'s',st:5,mn:5,mx:600},
   {k:'rest',l:'Temps de repos',u:'s',st:5,mn:0,mx:600},
   {k:'sets',l:'Nombre de séries',u:'',st:1,mn:1,mx:50},
+  {k:'rounds',l:'Nombre de tours',u:'',st:1,mn:1,mx:20},
+  {k:'rrest',l:'Récup entre les tours',u:'s',st:5,mn:0,mx:900},
   {k:'ready',l:'Préparation',u:'s',st:1,mn:0,mx:30},
   {k:'min',l:'Consigne toutes les… (min)',u:'s',st:.5,mn:.5,mx:20},
   {k:'max',l:'… à (max)',u:'s',st:.5,mn:.5,mx:20}
@@ -183,9 +185,9 @@ function drawOpts(){
 }
 $('opts').addEventListener('change',e=>{const k=e.target.dataset.opt;if(k){S[k]=e.target.checked;save()}});
 function drawSum(){
-  const t=S.ready+S.sets*S.work+(S.sets-1)*S.rest,m=Math.floor(t/60),s=t%60;
+  const t=S.ready+S.rounds*(S.sets*S.work+(S.sets-1)*S.rest)+(S.rounds-1)*S.rrest,m=Math.floor(t/60),s=t%60;
   const on=Object.values(S.cats).filter(c=>c.on&&c.items.length).map(c=>c.name.toLowerCase());
-  $('sum').innerHTML=on.length?`Durée totale : <b>${m?m+' min ':''}${s?s+' s':''}</b> · ${S.sets} × ${S.work} s, repos ${S.rest} s · ${on.join(', ')}`:'<b>Active au moins une catégorie avec des consignes.</b>';
+  $('sum').innerHTML=on.length?`Durée totale : <b>${m?m+' min ':''}${s?s+' s':''}</b> · ${S.rounds>1?S.rounds+' tours de ':''}${S.sets} × ${S.work} s, repos ${S.rest} s${S.rounds>1?', récup '+S.rrest+' s':''} · ${on.join(', ')}`:'<b>Active au moins une catégorie avec des consignes.</b>';
 }
 
 // audio
@@ -215,7 +217,7 @@ function poolFor(setIdx){
   const [k,c]=act[setIdx%act.length];return c.items.map(it=>({k,it}));
 }
 function showCue(){
-  const pool=poolFor(R.set-1);
+  const pool=poolFor((R.round-1)*S.sets+R.set-1);
   let c;do{c=pool[Math.floor(Math.random()*pool.length)]}while(pool.length>1&&last&&c.it===last.it&&c.k===last.k);
   last=c;
   const low=c.it.toLowerCase();
@@ -233,17 +235,21 @@ function showCue(){
 }
 function setPhase(p){
   R.phase=p;
-  if(p==='ready'){R.t=S.ready;R.len=S.ready;$('phase').textContent='Préparation';run.style.background='#121316';run.classList.remove('dark-ink');$('arrow').textContent='';$('cue').textContent='Prêt ?';$('cue').style.fontSize='';$('sub').textContent=`Série ${R.set} sur ${S.sets}`;say(R.set===1?'En place':'');}
+  if(p==='ready'){R.t=S.ready;R.len=S.ready;$('phase').textContent='Préparation';run.style.background='#121316';run.classList.remove('dark-ink');$('arrow').textContent='';$('cue').textContent='Prêt ?';$('cue').style.fontSize='';$('sub').textContent=S.rounds>1?`Tour ${R.round} sur ${S.rounds}`:`Série ${R.set} sur ${S.sets}`;say('En place');}
   if(p==='work'){R.t=S.work;R.len=S.work;$('phase').textContent='Travail';last=null;beep(660,.35,.45);showCue();}
   if(p==='rest'){R.t=S.rest;R.len=S.rest;$('phase').textContent='Repos';run.style.background='#2b2d33';run.classList.remove('dark-ink');$('arrow').textContent='';$('cue').textContent='Repos';$('cue').style.fontSize='';$('sub').textContent=`Prochaine : série ${R.set+1} sur ${S.sets}`;beep(440,.5,.45);say('Repos');}
-  if(p==='done'){R.t=0;R.len=1;$('phase').textContent='Terminé';run.style.background='#12b04a';run.classList.remove('dark-ink');$('arrow').textContent='';$('cue').textContent='Bravo !';$('cue').style.fontSize='';$('sub').textContent=`${S.sets} série${S.sets>1?'s':''} terminée${S.sets>1?'s':''}`;beep(880,.2);setTimeout(()=>beep(1175,.4),220);say('Séance terminée, bravo');clearInterval(timer);timer=null;$('pause').textContent='Recommencer';wake(false);}
-  $('setno').textContent=`Série ${R.set}/${S.sets}`;
+  if(p==='rrest'){R.t=S.rrest;R.len=S.rrest;$('phase').textContent='Récupération';run.style.background='#1c2a4a';run.classList.remove('dark-ink');$('arrow').textContent='';$('cue').textContent='Récup';$('cue').style.fontSize='';$('sub').textContent=`Tour ${R.round} terminé · prochain : tour ${R.round+1} sur ${S.rounds}`;beep(440,.5,.45);setTimeout(()=>beep(440,.5,.45),600);say(`Tour ${R.round} terminé, récupération`);}
+  if(p==='done'){R.t=0;R.len=1;$('phase').textContent='Terminé';run.style.background='#12b04a';run.classList.remove('dark-ink');$('arrow').textContent='';$('cue').textContent='Bravo !';$('cue').style.fontSize='';$('sub').textContent=S.rounds>1?`${S.rounds} tours de ${S.sets} série${S.sets>1?'s':''} terminés`:`${S.sets} série${S.sets>1?'s':''} terminée${S.sets>1?'s':''}`;beep(880,.2);setTimeout(()=>beep(1175,.4),220);say('Séance terminée, bravo');clearInterval(timer);timer=null;$('pause').textContent='Recommencer';wake(false);}
+  $('setno').textContent=(S.rounds>1?`Tour ${R.round}/${S.rounds} · `:'')+`Série ${R.set}/${S.sets}`;
   paint();
 }
 function next(){
   if(R.phase==='ready')return setPhase('work');
-  if(R.phase==='work'){if(R.set>=S.sets)return setPhase('done');if(S.rest>0)return setPhase('rest');R.set++;return setPhase('work')}
+  if(R.phase==='work'){
+    if(R.set>=S.sets){if(R.round>=S.rounds)return setPhase('done');if(S.rrest>0)return setPhase('rrest');R.round++;R.set=1;return setPhase('work')}
+    if(S.rest>0)return setPhase('rest');R.set++;return setPhase('work')}
   if(R.phase==='rest'){R.set++;return setPhase('work')}
+  if(R.phase==='rrest'){R.round++;R.set=1;return setPhase('work')}
 }
 function paint(){
   $('clock').textContent=R.phase==='done'?'':Math.ceil(Math.max(0,R.t-1e-6));
@@ -266,7 +272,7 @@ function start(){
   if(!on){drawSum();$('sum').scrollIntoView({behavior:'smooth'});return}
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
   try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}
-  R.set=1;paused=false;$('pause').textContent='Pause';
+  R.set=1;R.round=1;paused=false;$('pause').textContent='Pause';
   run.classList.add('on');document.body.style.overflow='hidden';wake(true);
   setPhase(S.ready>0?'ready':'work');
   clearInterval(timer);timer=setInterval(tick,TICK);
@@ -277,7 +283,7 @@ $('stop').addEventListener('click',stop);
 $('skip').addEventListener('click',()=>{if(R.phase!=='done'){R.t=0;next();paint()}});
 $('pause').addEventListener('click',()=>{
   if(R.phase==='done')return start();
-  paused=!paused;$('pause').textContent=paused?'Reprendre':'Pause';$('phase').textContent=paused?'En pause':({ready:'Préparation',work:'Travail',rest:'Repos'})[R.phase];
+  paused=!paused;$('pause').textContent=paused?'Reprendre':'Pause';$('phase').textContent=paused?'En pause':({ready:'Préparation',work:'Travail',rest:'Repos',rrest:'Récupération'})[R.phase];
   if(paused)try{speechSynthesis.cancel()}catch(e){}
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&timer)wake(true)});
